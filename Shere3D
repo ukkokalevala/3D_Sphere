@@ -1,0 +1,94 @@
+//header file for a lightweight and fast Arduino library that enables communication with the MPU-6050 motion sensor.
+#include <math.h>
+
+#define SCREEN_WIDTH 128
+#define SCREEN_HEIGHT 64
+#define OLED_RESET -1
+Adafruit_SSD1306 display(SCREEN_WIDTH, SCREEN_HEIGHT, &Wire, OLED_RESET);
+MPU6050 mpu(Wire);
+
+#define RADIUS 26
+#define LAT_LINES 6
+#define LON_LINES 12
+
+void setup() {
+  Wire.begin(7, 6);
+  display.begin(SSD1306_SWITCHCAPVCC, 0x3C);
+  display.clearDisplay();
+  display.setTextColor(SSD1306_WHITE);
+  display.setTextSize(1);
+  display.setCursor(10, 24);
+  display.println("Wireframe Globe");
+  display.display();
+
+  if (mpu.begin() != 0) {
+    display.clearDisplay();
+    display.setCursor(10, 24);
+    display.println("MPU not found!");
+    display.display();
+    while (1);
+  }
+
+  mpu.calcOffsets();
+  delay(500);
+}
+
+void drawWireframeGlobe(float pitch, float roll) {
+  display.clearDisplay();
+  int cx = SCREEN_WIDTH / 2;
+  int cy = SCREEN_HEIGHT / 2;
+
+  float radPitch = radians(pitch);
+  float radRoll  = radians(roll);
+
+  // Draw latitude lines
+  for (int i = 1; i < LAT_LINES; i++) {
+    float lat = PI * (-0.5 + (float)i / LAT_LINES);  // from -90 to +90 deg
+    for (float lon = 0; lon <= 2 * PI; lon += 0.15) {
+      float x = RADIUS * cos(lat) * cos(lon);
+      float y = RADIUS * sin(lat);
+      float z = RADIUS * cos(lat) * sin(lon);
+
+      // Rotate by pitch (X-axis)
+      float y1 = y * cos(radPitch) - z * sin(radPitch);
+      float z1 = y * sin(radPitch) + z * cos(radPitch);
+
+      // Rotate by roll (Y-axis)
+      float x2 = x * cos(radRoll) + z1 * sin(radRoll);
+      float z2 = -x * sin(radRoll) + z1 * cos(radRoll);
+
+      float scale = 64.0 / (z2 + 80.0);
+      int px = cx + x2 * scale;
+      int py = cy + y1 * scale;
+      display.drawPixel(px, py, SSD1306_WHITE);
+    }
+  }
+
+  // Draw longitude lines
+  for (int j = 0; j < LON_LINES; j++) {
+    float lon = 2 * PI * j / LON_LINES;
+    for (float lat = -PI / 2; lat <= PI / 2; lat += 0.1) {
+      float x = RADIUS * cos(lat) * cos(lon);
+      float y = RADIUS * sin(lat);
+      float z = RADIUS * cos(lat) * sin(lon);
+
+      float y1 = y * cos(radPitch) - z * sin(radPitch);
+      float z1 = y * sin(radPitch) + z * cos(radPitch);
+      float x2 = x * cos(radRoll) + z1 * sin(radRoll);
+      float z2 = -x * sin(radRoll) + z1 * cos(radRoll);
+
+      float scale = 64.0 / (z2 + 80.0);
+      int px = cx + x2 * scale;
+      int py = cy + y1 * scale;
+      display.drawPixel(px, py, SSD1306_WHITE);
+    }
+  }
+
+  display.display();
+}
+
+void loop() {
+  mpu.update();
+  drawWireframeGlobe(mpu.getAngleY(), mpu.getAngleX());
+  delay(30);
+}
