@@ -1,4 +1,7 @@
-//header file for a lightweight and fast Arduino library that enables communication with the MPU-6050 motion sensor.
+#include <Wire.h>
+#include <Adafruit_SSD1306.h>
+#include <Adafruit_GFX.h>
+#include <MPU6050_light.h> //header file for a lightweight and fast Arduino library that enables communication with the MPU-6050 motion sensor.
 #include <math.h>
 
 #define SCREEN_WIDTH 128
